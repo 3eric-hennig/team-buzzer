@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buzzer – Host</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { min-height: 100vh; }
+  .top {
+    display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;
+    padding: .9rem 1.5rem; background: var(--panel); border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  .brand { font-size: 1.4rem; font-weight: 900; }
+  .host-tag { font-size: .7rem; background: var(--accent); color: #1b1035; padding: .2em .55em; border-radius: 6px; vertical-align: middle; margin-left: .3em; }
+  .round { font-weight: 800; font-size: 1.2rem; }
+  .join { margin-left: auto; color: var(--muted); }
+  .join b { color: var(--text); font-size: 1.1rem; }
+
+  .teams-bar { display: flex; gap: .6rem; padding: .8rem 1.5rem; flex-wrap: wrap; }
+  .chip {
+    display: flex; align-items: center; gap: .5rem; padding: .45rem .9rem; border-radius: 999px;
+    background: var(--panel); font-weight: 700; border-left: 6px solid var(--c);
+  }
+  .chip .dot { width: .6rem; height: .6rem; border-radius: 50%; background: #64748b; }
+  .chip.on .dot { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+  .chip small { color: var(--muted); font-weight: 600; }
+
+  .layout { display: grid; grid-template-columns: 1fr 340px; gap: 1.2rem; padding: 0 1.5rem 1.5rem; }
+  @media (max-width: 950px) { .layout { grid-template-columns: 1fr; } }
+
+  .stage {
+    background: var(--panel); border-radius: 20px; min-height: calc(100vh - 170px);
+    display: flex; padding: 2rem; overflow: hidden;
+  }
+  .stage > * { margin: auto; width: 100%; }
+  .stage-center { display: flex; flex-direction: column; align-items: center; gap: 1.2rem; text-align: center; }
+  .big { font-size: clamp(2rem, 4vw, 3.2rem); margin: 0; }
+  .lead { font-size: 1.2rem; color: var(--muted); margin: 0; }
+  .join-box { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; justify-content: center; }
+  .url-big {
+    font-size: clamp(1.3rem, 3vw, 2.3rem); font-weight: 900; background: rgba(255,255,255,.06);
+    padding: .5em 1em; border-radius: 14px; font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+  .qr { width: 170px; height: 170px; border-radius: 12px; background: #fff; padding: 8px; }
+
+  .lobby-teams, .team-states { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
+  .lobby-team {
+    width: 150px; padding: 1.2rem .8rem; border-radius: 16px; background: var(--c); color: var(--i);
+    font-weight: 900; font-size: 1.3rem; opacity: .3; transition: opacity .3s, transform .3s;
+  }
+  .lobby-team.on { opacity: 1; transform: translateY(-4px); }
+  .lobby-team small { display: block; font-size: .85rem; font-weight: 700; margin-top: .3rem; }
+
+  .phase-tag { text-transform: uppercase; letter-spacing: .18em; font-weight: 900; color: var(--ok); font-size: 1.1rem; }
+  .timer-ring { position: relative; width: min(40vh, 320px); aspect-ratio: 1; }
+  .timer-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: rgba(255,255,255,.08); stroke-width: 10; }
+  .ring-fg { fill: none; stroke: var(--accent); stroke-width: 10; stroke-linecap: round; transition: stroke .3s; }
+  .ring-fg.low { stroke: var(--bad); }
+  .timer-num {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: clamp(4rem, 11vh, 7rem); font-weight: 900; font-variant-numeric: tabular-nums;
+  }
+  .pts-now { font-size: 1.3rem; color: var(--muted); }
+  .pts-now b { color: var(--text); font-size: 1.7rem; font-variant-numeric: tabular-nums; }
+  .state-chip { padding: .5rem 1rem; border-radius: 12px; background: var(--c); color: var(--i); font-weight: 800; }
+  .state-chip.out { opacity: .35; text-decoration: line-through; }
+  .state-chip.off { opacity: .2; }
+
+  .answer-stage {
+    background: var(--c); color: var(--i); border-radius: 20px; padding: 3rem 2rem;
+    text-align: center; display: flex; flex-direction: column; align-items: center; gap: 1.1rem;
+  }
+  .answer-label { text-transform: uppercase; letter-spacing: .2em; font-weight: 900; opacity: .8; }
+  .answer-team { font-size: clamp(3rem, 8vw, 6rem); font-weight: 900; line-height: 1; }
+  .answer-meta { font-size: 1.35rem; }
+  .judge { display: flex; gap: 1rem; background: rgba(0,0,0,.25); padding: 1rem; border-radius: 20px; flex-wrap: wrap; justify-content: center; }
+  .paused { opacity: .85; font-weight: 700; }
+
+  .result-stage { display: flex; flex-direction: column; gap: 1.4rem; max-width: 900px; }
+  .result-banner { background: var(--c, var(--panel2)); color: var(--i, var(--text)); border-radius: 18px; padding: 1.4rem; text-align: center; }
+  .rb-title { font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 900; }
+  .rb-sub { font-size: 1.15rem; margin-top: .3rem; opacity: .9; font-weight: 600; }
+  .result-stage h2 { margin: 0; font-size: 1.2rem; color: var(--muted); text-align: center; text-transform: uppercase; letter-spacing: .1em; }
+  .actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+
+  .final-stage { display: flex; flex-direction: column; align-items: center; gap: 2rem; text-align: center; }
+  .podium { display: flex; align-items: flex-end; gap: 1rem; height: min(48vh, 380px); width: 100%; max-width: 760px; justify-content: center; }
+  .podium-col { flex: 1; max-width: 170px; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+  .podium-name { font-weight: 900; font-size: 1.2rem; margin-bottom: .2rem; }
+  .podium-score { color: var(--muted); font-weight: 700; margin-bottom: .5rem; }
+  .podium-block {
+    background: var(--c); color: var(--i); border-radius: 14px 14px 0 0; height: 0;
+    display: flex; align-items: flex-start; justify-content: center; padding-top: .8rem;
+    font-size: 2.4rem; font-weight: 900; overflow: hidden;
+    transition: height 1.3s cubic-bezier(.2,.8,.2,1);
+  }
+
+  .side { display: flex; flex-direction: column; gap: 1rem; }
+  .panel { background: var(--panel); border-radius: 16px; padding: 1rem 1.1rem; }
+  .panel h3 { margin: 0 0 .8rem; font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); }
+  .side-row { display: grid; grid-template-columns: .8rem 1fr auto auto auto; align-items: center; gap: .5rem; padding: .3rem 0; }
+  .side-row .dot { width: .8rem; height: .8rem; border-radius: 50%; background: var(--c); }
+  .side-row .sc { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 4.5ch; text-align: right; }
+  .attempt { display: flex; justify-content: space-between; gap: .5rem; padding: .35rem 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+  .attempt:last-child { border: 0; }
+  .field { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .6rem; }
+  select { font: inherit; background: var(--panel2); color: var(--text); border: 0; border-radius: 8px; padding: .35rem .5rem; }
+  .row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
+  .hint { font-size: .8rem; color: var(--muted); margin: .5rem 0 0; }
+  .keys { font-size: .85rem; color: var(--muted); line-height: 1.8; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">🔔 Buzzer <span class="host-tag">HOST</span></div>
+  <div class="round" id="roundLabel"></div>
+  <div class="join">Teams beitreten: <b id="joinUrl">…</b></div>
+</header>
+
+<div class="teams-bar" id="teamsBar"></div>
+
+<div class="layout">
+  <main class="stage" id="stage"></main>
+
+  <aside class="side">
+    <section class="panel">
+      <h3>Punktestand</h3>
+      <div id="sideBoard"></div>
+      <p class="hint">−/+ korrigiert Punkte manuell (z.B. nach einem Fehlklick).</p>
+    </section>
+
+    <section class="panel">
+      <h3>Buzzer-Verlauf dieser Runde</h3>
+      <div id="attempts"></div>
+    </section>
+
+    <section class="panel">
+      <h3>Einstellungen</h3>
+      <label class="field">Zeit pro Runde
+        <select id="timeSel">
+          <option value="5">5 s</option><option value="10">10 s</option><option value="15">15 s</option>
+          <option value="20">20 s</option><option value="30">30 s</option><option value="45">45 s</option>
+          <option value="60">60 s</option><option value="90">90 s</option><option value="120">120 s</option>
+        </select>
+      </label>
+      <label class="field">Max. Punkte pro Runde
+        <select id="ptsSel">
+          <option value="500">500</option><option value="1000">1000</option><option value="2000">2000</option>
+        </select>
+      </label>
+      <label class="field">Soundeffekte <input type="checkbox" id="soundChk" checked></label>
+      <div class="row">
+        <button data-act="finish">🏁 Spiel beenden</button>
+        <button class="btn-ghost" data-act="reset">↺ Neues Spiel</button>
+      </div>
+    </section>
+
+    <section class="panel keys">
+      <h3>Tastatur</h3>
+      <kbd>N</kbd> nächste Runde &nbsp; <kbd>R</kbd> richtig &nbsp; <kbd>F</kbd> falsch &nbsp; <kbd>E</kbd> Runde beenden
+    </section>
+  </aside>
+</div>
+
+<div id="conn" class="conn-banner hidden">Verbindung zum Server unterbrochen – verbinde neu …</div>
+
+<script src="/common.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const fmt = n => Buzzer.fmtNum(n);
+const esc = Buzzer.esc;
+const RING_C = 2 * Math.PI * 52;
+
+let state = null;
+let receivedAt = 0;
+let stageKey = '';
+let joinUrl = location.origin;
+let lanUrls = [];
+let busy = false;
+let lastTickSec = null;
+
+// ---------------------------------------------------------------- Verbindung
+Buzzer.connect('host', null, onMessage, ok => $('conn').classList.toggle('hidden', ok));
+
+fetch('/api/info').then(r => r.json()).then(info => {
+  lanUrls = info.urls || [];
+  const local = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(location.hostname);
+  if (local && lanUrls.length) joinUrl = lanUrls[0];
+  stageKey = '';
+  render();
+}).catch(() => {});
+
+function onMessage(msg, t) {
+  state = msg.state;
+  receivedAt = t;
+  switch (msg.event) {
+    case 'roundStart': Sound.start(); break;
+    case 'buzz':       Sound.buzz(); break;
+    case 'wrong':      Sound.wrong(); break;
+    case 'final':      Sound.fanfare(); break;
+    case 'roundEnd':
+      if (msg.reason === 'correct') Sound.correct();
+      else if (msg.reason === 'allWrong' || msg.wrongTeam) Sound.wrong();
+      else if (msg.reason === 'timeout') Sound.timeout();
+      break;
+  }
+  render();
+}
+
+// ---------------------------------------------------------------- Aktionen
+async function act(a) {
+  if (busy || !state) return;
+  busy = true;
+  try {
+    let r;
+    switch (a) {
+      case 'start': r = await Buzzer.api('/api/host/start'); break;
+      case 'right': r = await Buzzer.api('/api/host/judge', { correct: true }); break;
+      case 'wrong': r = await Buzzer.api('/api/host/judge', { correct: false }); break;
+      case 'end':   r = await Buzzer.api('/api/host/end'); break;
+      case 'finish':
+        if (!confirm('Spiel beenden und Endstand anzeigen?')) return;
+        r = await Buzzer.api('/api/host/finish');
+        break;
+      case 'reset':
+        if (!confirm('Alle Punkte löschen und ein neues Spiel starten?')) return;
+        r = await Buzzer.api('/api/host/reset');
+        break;
+    }
+    if (r && r.ok === false) Buzzer.toast(r.error || r.reason || 'Aktion nicht möglich');
+  } catch (e) {
+    Buzzer.toast('Keine Verbindung zum Server');
+  } finally {
+    busy = false;
+  }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b) { b.blur(); act(b.dataset.act); return; }
+  const adj = e.target.closest('[data-adjust]');
+  if (adj) {
+    Buzzer.api('/api/host/adjust', { team: adj.dataset.adjust, delta: Number(adj.dataset.delta) })
+      .catch(() => Buzzer.toast('Keine Verbindung zum Server'));
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (!state || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest('input, select, textarea')) return;
+  const k = e.key.toLowerCase();
+  const p = state.phase;
+  if (k === 'n' && (p === 'lobby' || p === 'result')) act('start');
+  else if (k === 'r' && p === 'answering') act('right');
+  else if (k === 'f' && p === 'answering') act('wrong');
+  else if (k === 'e' && (p === 'open' || p === 'answering')) act('end');
+});
+
+async function saveConfig() {
+  try {
+    const r = await Buzzer.api('/api/host/config', { timeLimitSec: Number($('timeSel').value), maxPoints: Number($('ptsSel').value) });
+    if (!r.ok) Buzzer.toast(r.error || 'Konnte nicht gespeichert werden');
+  } catch (e) { Buzzer.toast('Keine Verbindung zum Server'); }
+}
+$('timeSel').addEventListener('change', saveConfig);
+$('ptsSel').addEventListener('change', saveConfig);
+$('soundChk').addEventListener('change', e => Sound.setEnabled(e.target.checked));
+
+// ---------------------------------------------------------------- Darstellung
+function render() {
+  if (!state) return;
+  const s = state;
+  $('roundLabel').textContent = s.round ? `Runde ${s.round}` : 'Lobby';
+  $('joinUrl').textContent = joinUrl;
+  $('joinUrl').title = lanUrls.join('\n');
+
+  // Team-Verbindungen
+  $('teamsBar').innerHTML = s.teams.map(t => `
+    <div class="chip ${t.connected ? 'on' : ''}" style="--c:${t.color}">
+      <span class="dot"></span> Team ${esc(t.name)}
+      <small>${t.connected ? (t.connected > 1 ? t.connected + ' Geräte' : 'verbunden') : 'offline'}</small>
+    </div>`).join('');
+
+  // Seitenleiste: Punktestand mit Korrektur
+  const step = Math.max(10, Math.round(s.maxPoints / 10));
+  $('sideBoard').innerHTML = Buzzer.ranking(s).map(t => `
+    <div class="side-row" style="--c:${t.color}">
+      <span class="dot"></span><span>${t.rank}. Team ${esc(t.name)}</span>
+      <span class="sc">${fmt(t.score)}</span>
+      <button class="btn-sm" data-adjust="${t.id}" data-delta="${-step}" title="−${step}">−</button>
+      <button class="btn-sm" data-adjust="${t.id}" data-delta="${step}" title="+${step}">+</button>
+    </div>`).join('');
+
+  // Seitenleiste: Verlauf
+  $('attempts').innerHTML = s.attempts.length
+    ? s.attempts.map((a, i) => {
+        const t = Buzzer.team(s, a.team);
+        const res = a.correct === true ? `✅ +${fmt(s.roundPoints[a.team] || 0)}` : a.correct === false ? '❌ falsch' : '⏳ antwortet';
+        return `<div class="attempt"><span>${i + 1}. <b style="color:${t.color}">Team ${esc(t.name)}</b> · ${Buzzer.fmtSec(a.timeMs)}</span><span>${res}</span></div>`;
+      }).join('')
+    : '<span class="muted">Noch niemand hat gebuzzert.</span>';
+
+  // Einstellungen
+  const midRound = s.phase === 'open' || s.phase === 'answering';
+  for (const [id, val] of [['timeSel', s.timeLimitMs / 1000], ['ptsSel', s.maxPoints]]) {
+    const el = $(id);
+    el.disabled = midRound;
+    if (document.activeElement !== el) el.value = String(val);
+  }
+
+  // Hauptbühne nur neu aufbauen, wenn sich wirklich etwas geändert hat
+  const key = JSON.stringify([
+    s.phase, s.round, s.answering, s.locked, s.endReason, s.scores, joinUrl,
+    (s.phase === 'lobby' || s.phase === 'open') ? s.teams.map(t => t.connected > 0) : null,
+  ]);
+  if (key !== stageKey) {
+    stageKey = key;
+    renderStage();
+  }
+}
+
+function renderStage() {
+  const s = state;
+  const stage = $('stage');
+  const views = { lobby: lobbyView, open: openView, answering: answeringView, result: resultView, final: finalView };
+  stage.innerHTML = views[s.phase](s);
+
+  if (s.phase === 'result') animateBoard(stage);
+  if (s.phase === 'final') {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      stage.querySelectorAll('.podium-block').forEach(b => (b.style.height = b.dataset.h + '%'));
+    }));
+  }
+  const qr = stage.querySelector('.qr');
+  if (qr) qr.addEventListener('error', () => qr.remove());
+}
+
+function lobbyView(s) {
+  const qrSrc = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=0&data=' + encodeURIComponent(joinUrl);
+  return `<div class="stage-center">
+    <h1 class="big">Willkommen zum Buzzer-Quiz!</h1>
+    <p class="lead">Öffnet auf eurem Handy (im selben WLAN):</p>
+    <div class="join-box">
+      <div class="url-big">${esc(joinUrl)}</div>
+      <img class="qr" src="${qrSrc}" alt="QR-Code">
+    </div>
+    <div class="lobby-teams">${s.teams.map(t => `
+      <div class="lobby-team ${t.connected ? 'on' : ''}" style="--c:${t.color};--i:${t.ink}">
+        Team ${esc(t.name)}<small>${t.connected ? '✓ bereit' : 'wartet …'}</small>
+      </div>`).join('')}
+    </div>
+    <button class="btn-primary btn-lg" data-act="start">▶ Runde 1 starten <kbd>N</kbd></button>
+  </div>`;
+}
+
+function openView(s) {
+  const chips = s.teams.map(t => {
+    const out = s.locked.includes(t.id);
+    const cls = out ? 'out' : t.connected ? '' : 'off';
+    return `<div class="state-chip ${cls}" style="--c:${t.color};--i:${t.ink}">${out ? '❌ ' : ''}${esc(t.name)}</div>`;
+  }).join('');
+  return `<div class="stage-center">
+    <div class="phase-tag">● Buzzer offen</div>
+    <div class="timer-ring">
+      <svg viewBox="0 0 120 120">
+        <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+        <circle class="ring-fg" id="ringFg" cx="60" cy="60" r="52" stroke-dasharray="${RING_C}" stroke-dashoffset="0"></circle>
+      </svg>
+      <div class="timer-num" id="timerNum">${Math.ceil(s.remainingMs / 1000)}</div>
+    </div>
+    <div class="pts-now">Bei richtiger Antwort jetzt: <b id="ptsNow">${fmt(s.currentPoints)}</b> Punkte</div>
+    <div class="team-states">${chips}</div>
+    <button class="btn-ghost" data-act="end">⏹ Runde beenden <kbd>E</kbd></button>
+  </div>`;
+}
+
+function answeringView(s) {
+  const a = s.answering;
+  const t = Buzzer.team(s, a.team);
+  return `<div class="answer-stage pop" style="--c:${t.color};--i:${t.ink}">
+    <div class="answer-label">Gebuzzert!</div>
+    <div class="answer-team">Team ${esc(t.name)}</div>
+    <div class="answer-meta">nach ${Buzzer.fmtSec(a.timeMs)} · <b>${fmt(a.points)}</b> Punkte bei richtiger Antwort</div>
+    <div class="judge">
+      <button class="btn-ok btn-lg" data-act="right">✅ Richtig <kbd>R</kbd></button>
+      <button class="btn-bad btn-lg" data-act="wrong">❌ Falsch <kbd>F</kbd></button>
+    </div>
+    <div class="paused">⏸ Zeit angehalten – noch ${Math.ceil(s.remainingMs / 1000)} s übrig</div>
+  </div>`;
+}
+
+function resultView(s) {
+  let title, sub, style = '';
+  if (s.endReason === 'correct' && s.winner) {
+    const w = Buzzer.team(s, s.winner.team);
+    style = `--c:${w.color};--i:${w.ink}`;
+    title = `🎉 Team ${esc(w.name)} hat richtig geantwortet!`;
+    sub = `+${fmt(s.winner.points)} Punkte · gebuzzert nach ${Buzzer.fmtSec(s.winner.timeMs)}`;
+  } else {
+    title = { timeout: '⏱ Zeit abgelaufen', allWrong: '❌ Kein Team hatte die richtige Antwort', host: '⏹ Runde beendet' }[s.endReason] || 'Runde beendet';
+    sub = 'In dieser Runde gibt es keine Punkte.';
+  }
+  return `<div class="result-stage">
+    <div class="result-banner pop" style="${style}">
+      <div class="rb-title">${title}</div>
+      <div class="rb-sub">${sub}</div>
+    </div>
+    <h2>Punktestand nach Runde ${s.round}</h2>
+    <div class="board">${boardRows(s)}</div>
+    <div class="actions">
+      <button class="btn-primary btn-lg" data-act="start">▶ Nächste Runde <kbd>N</kbd></button>
+      <button class="btn-lg" data-act="finish">🏁 Spiel beenden</button>
+    </div>
+  </div>`;
+}
+
+function boardRows(s) {
+  const ranking = Buzzer.ranking(s);
+  const max = Math.max(1, ...ranking.map(t => t.score));
+  return ranking.map(t => {
+    const prev = s.prevScores[t.id] || 0;
+    const gain = s.roundPoints[t.id];
+    const from = Math.max(0, prev / max * 100);
+    const to = Math.max(0, t.score / max * 100);
+    return `<div class="board-row">
+      <div class="board-rank">${t.rank}.</div>
+      <div class="board-bar-wrap">
+        <div class="board-bar" style="background:${t.color};color:${t.ink};width:${from}%" data-to="${to}">Team ${esc(t.name)}</div>
+      </div>
+      <div class="board-score">
+        <b data-from="${prev}" data-to="${t.score}">${fmt(prev)}</b>
+        ${gain ? `<span class="board-gain">+${fmt(gain)}</span>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function animateBoard(root) {
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    root.querySelectorAll('.board-bar').forEach(b => (b.style.width = b.dataset.to + '%'));
+    root.querySelectorAll('b[data-to]').forEach(el => countUp(el, Number(el.dataset.from), Number(el.dataset.to), 1400));
+  }));
+}
+
+function countUp(el, from, to, dur) {
+  if (from === to) { el.textContent = fmt(to); return; }
+  const t0 = performance.now();
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt(Math.round(from + (to - from) * eased));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+function finalView(s) {
+  const ranking = Buzzer.ranking(s);
+  const top = ranking.filter(t => t.rank === 1);
+  const title = top.length > 1
+    ? '🏆 Unentschieden: ' + top.map(t => 'Team ' + esc(t.name)).join(' & ')
+    : `🏆 Team ${esc(top[0].name)} gewinnt das Spiel!`;
+  const heights = { 1: 100, 2: 72, 3: 50, 4: 32 };
+  const order = [1, 0, 2, 3].filter(i => i < ranking.length); // 2. – 1. – 3. – 4.
+  const cols = order.map(i => {
+    const t = ranking[i];
+    return `<div class="podium-col">
+      <div class="podium-name">Team ${esc(t.name)}</div>
+      <div class="podium-score">${fmt(t.score)} Punkte</div>
+      <div class="podium-block" style="--c:${t.color};--i:${t.ink}" data-h="${heights[t.rank] || 30}">${t.rank}</div>
+    </div>`;
+  }).join('');
+  return `<div class="final-stage">
+    <h1 class="big pop">${title}</h1>
+    <div class="podium">${cols}</div>
+    <div class="actions">
+      <button class="btn-primary btn-lg" data-act="reset">↺ Neues Spiel</button>
+      <button class="btn-lg" data-act="start">▶ Weiterspielen</button>
+    </div>
+  </div>`;
+}
+
+// ---------------------------------------------------------------- Countdown (flüssig, lokal)
+function tick() {
+  if (state && state.phase === 'open') {
+    const r = Buzzer.liveRemaining(state, receivedAt);
+    const sec = Math.ceil(r / 1000);
+    const num = $('timerNum');
+    if (num) num.textContent = sec;
+    const ring = $('ringFg');
+    if (ring) {
+      ring.style.strokeDashoffset = RING_C * (1 - r / state.timeLimitMs);
+      ring.classList.toggle('low', r <= 5000);
+    }
+    const pts = $('ptsNow');
+    if (pts) pts.textContent = fmt(Buzzer.pointsAt(state, r));
+    if (state.running && sec > 0 && sec <= 5 && lastTickSec !== null && sec !== lastTickSec) Sound.tick();
+    lastTickSec = sec;
+  } else {
+    lastTickSec = null;
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>Buzzer – Team</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  body.team-mode { background: var(--team); color: var(--ink); transition: background .3s; }
+
+  /* ---------- Team-Auswahl ---------- */
+  #join {
+    min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 1.5rem; gap: 1rem; text-align: center;
+  }
+  #join h1 { font-size: 2.6rem; margin: 0; }
+  .team-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; width: min(520px, 100%); }
+  .team-tile {
+    aspect-ratio: 1; border-radius: 24px; background: var(--c); color: var(--i);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem;
+    font-size: 1.8rem; font-weight: 900; box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+  .team-tile small { font-size: .85rem; font-weight: 700; opacity: .85; }
+
+  /* ---------- Spielansicht ---------- */
+  #play { min-height: 100%; display: flex; flex-direction: column; }
+  .play-head {
+    display: flex; justify-content: space-between; align-items: center; gap: .8rem;
+    padding: max(env(safe-area-inset-top), .9rem) 1rem .9rem;
+  }
+  .team-name { font-size: 1.7rem; font-weight: 900; }
+  .head-right { display: flex; align-items: center; gap: .7rem; font-weight: 800; }
+  .switch-btn { background: rgba(0,0,0,.18); color: inherit; font-size: .8rem; padding: .45em .8em; }
+
+  .play-main {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1.4rem; padding: 1rem 1.2rem 2.5rem; text-align: center;
+  }
+  .status { font-size: clamp(1.7rem, 7vw, 2.6rem); font-weight: 900; line-height: 1.15; }
+  .sub { font-size: 1.1rem; font-weight: 600; opacity: .85; max-width: 26rem; min-height: 1.4em; }
+  .timer { font-size: 1.3rem; font-weight: 800; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Der Buzzer ---------- */
+  .buzzer {
+    width: min(74vw, 50vh, 420px); aspect-ratio: 1; border-radius: 50%; padding: 0;
+    border: 10px solid rgba(255,255,255,.9);
+    background: radial-gradient(circle at 35% 30%, #4b5563 0%, #1f2937 45%, #0b1120 100%);
+    color: var(--team);
+    font-size: clamp(2.6rem, 13vw, 5rem); font-weight: 900; letter-spacing: .06em;
+    box-shadow: 0 14px 0 rgba(0,0,0,.35), 0 26px 50px rgba(0,0,0,.35);
+    transition: transform .06s, box-shadow .06s, opacity .2s, filter .2s;
+    touch-action: none;
+  }
+  .buzzer:hover:not(:disabled) { filter: none; }
+  .buzzer:disabled { opacity: .35; filter: grayscale(.7); cursor: default; }
+  .buzzer[data-mode="live"] { animation: pulse 1.3s ease-out infinite; }
+  .buzzer.pressed, .buzzer[data-mode="live"]:active {
+    transform: translateY(10px) scale(.98);
+    box-shadow: 0 4px 0 rgba(0,0,0,.35), 0 10px 25px rgba(0,0,0,.35);
+  }
+  .buzzer[data-mode="mine"] { opacity: 1; filter: none; animation: glow .9s ease-in-out infinite alternate; }
+  @keyframes pulse {
+    0%   { box-shadow: 0 14px 0 rgba(0,0,0,.35), 0 0 0 0 rgba(255,255,255,.6); }
+    100% { box-shadow: 0 14px 0 rgba(0,0,0,.35), 0 0 0 28px rgba(255,255,255,0); }
+  }
+  @keyframes glow {
+    from { transform: scale(1); }
+    to   { transform: scale(1.05); box-shadow: 0 14px 0 rgba(0,0,0,.35), 0 0 60px rgba(255,255,255,.8); }
+  }
+
+  /* ---------- Rundenergebnis ---------- */
+  .result-card {
+    background: rgba(0,0,0,.28); color: #fff; border-radius: 22px; padding: 1.4rem 1.2rem;
+    width: min(460px, 100%);
+  }
+  .result-card.win { background: #fff; color: #111; }
+  .result-head { font-size: clamp(1.5rem, 6.5vw, 2.1rem); font-weight: 900; line-height: 1.2; }
+  .result-detail { margin-top: .5rem; font-size: 1.1rem; font-weight: 700; opacity: .9; }
+  .mini-board {
+    width: min(460px, 100%); background: rgba(0,0,0,.28); color: #fff;
+    border-radius: 18px; padding: .6rem; display: flex; flex-direction: column; gap: .3rem;
+  }
+  .mini-row {
+    display: grid; grid-template-columns: 2rem 1rem 1fr auto; align-items: center; gap: .6rem;
+    padding: .55rem .7rem; border-radius: 12px; font-weight: 700; text-align: left;
+  }
+  .mini-row.me { background: rgba(255,255,255,.2); }
+  .mini-row .dot { width: 1rem; height: 1rem; border-radius: 50%; border: 2px solid #fff; }
+  .mini-row .pts { font-variant-numeric: tabular-nums; font-weight: 900; }
+  .mini-row .pts small { color: #86efac; font-weight: 800; margin-left: .3rem; }
+  .wait { font-weight: 700; opacity: .8; margin: 0; }
+</style>
+</head>
+<body>
+<!-- Team-Auswahl -->
+<section id="join" class="hidden">
+  <h1>🔔 Buzzer</h1>
+  <p class="muted">Wählt euer Team:</p>
+  <div class="team-grid" id="teamGrid"></div>
+</section>
+
+<!-- Spielansicht -->
+<section id="play" class="hidden">
+  <header class="play-head">
+    <div class="team-name" id="teamName"></div>
+    <div class="head-right">
+      <span id="roundLabel"></span>
+      <button class="switch-btn" id="switchBtn">Team wechseln</button>
+    </div>
+  </header>
+
+  <main class="play-main" id="buzzView">
+    <div class="status" id="status"></div>
+    <button class="buzzer" id="buzzer" disabled><span>BUZZ</span></button>
+    <div class="sub" id="sub"></div>
+    <div class="timer" id="timer"></div>
+  </main>
+
+  <main class="play-main hidden" id="resultView"></main>
+</section>
+
+<div id="conn" class="conn-banner hidden">Verbindung unterbrochen – verbinde neu …</div>
+
+<script src="/common.js"></script>
+<script>
+'use strict';
+const LS_KEY = 'buzzer.team';
+const $ = id => document.getElementById(id);
+const fmt = n => Buzzer.fmtNum(n);
+
+let myTeam = localStorage.getItem(LS_KEY);
+let es = null;
+let state = null;
+let receivedAt = 0;
+let pending = false;
+let resultKey = '';
+
+// ---------------------------------------------------------------- Verbindung
+function onStatus(ok) { $('conn').classList.toggle('hidden', ok); }
+
+function showJoin() {
+  myTeam = null;
+  localStorage.removeItem(LS_KEY);
+  document.body.classList.remove('team-mode');
+  $('play').classList.add('hidden');
+  $('join').classList.remove('hidden');
+  if (es) es.close();
+  es = Buzzer.connect('viewer', null, onMessage, onStatus);
+}
+
+function joinTeam(id) {
+  myTeam = id;
+  localStorage.setItem(LS_KEY, id);
+  document.body.classList.add('team-mode');
+  $('join').classList.add('hidden');
+  $('play').classList.remove('hidden');
+  resultKey = '';
+  if (es) es.close();
+  es = Buzzer.connect('team', id, onMessage, onStatus);
+}
+
+function vibrate(pattern) {
+  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) {}
+}
+
+function onMessage(msg, t) {
+  state = msg.state;
+  receivedAt = t;
+  if (myTeam) {
+    if (msg.event === 'roundStart') vibrate(80);
+    if (msg.event === 'buzz' && msg.team === myTeam) vibrate([60, 40, 140]);
+    if (msg.event === 'roundEnd' && state.winner && state.winner.team === myTeam) vibrate([100, 60, 100, 60, 250]);
+  }
+  render();
+}
+
+// ---------------------------------------------------------------- Darstellung
+function render() {
+  if (!state) return;
+  if (!myTeam) renderJoin(); else renderPlay();
+}
+
+function renderJoin() {
+  $('teamGrid').innerHTML = state.teams.map(t => `
+    <button class="team-tile" data-team="${t.id}" style="--c:${t.color};--i:${t.ink}">
+      <span>${Buzzer.esc(t.name)}</span>
+      <small>${t.connected ? '● bereits verbunden' : 'frei'}</small>
+    </button>`).join('');
+}
+
+function renderPlay() {
+  const s = state;
+  const me = Buzzer.team(s, myTeam);
+  if (!me) return showJoin();
+
+  document.body.style.setProperty('--team', me.color);
+  document.body.style.setProperty('--ink', me.ink);
+  document.querySelector('meta[name=theme-color]').setAttribute('content', me.color);
+  $('teamName').textContent = 'Team ' + me.name;
+  $('roundLabel').textContent = s.round ? 'Runde ' + s.round : '';
+
+  const isResult = s.phase === 'result' || s.phase === 'final';
+  $('buzzView').classList.toggle('hidden', isResult);
+  $('resultView').classList.toggle('hidden', !isResult);
+  if (isResult) return renderResult();
+  resultKey = '';
+
+  const locked = s.locked.includes(myTeam);
+  let status = '', sub = '', active = false, mode = '';
+
+  if (s.phase === 'lobby') {
+    status = 'Bereit!';
+    sub = 'Wartet, bis der Host die erste Runde startet …';
+  } else if (s.phase === 'open') {
+    if (locked) {
+      status = '❌ Falsch';
+      sub = 'Ihr seid in dieser Runde raus. Wartet auf die nächste Runde.';
+      mode = 'out';
+    } else {
+      status = 'Jetzt buzzern!';
+      sub = s.locked.length
+        ? 'Die letzte Antwort war falsch – eure Chance!'
+        : 'Wer zuerst drückt, darf antworten.';
+      active = true;
+      mode = 'live';
+    }
+  } else if (s.phase === 'answering') {
+    const a = Buzzer.team(s, s.answering.team);
+    if (a.id === myTeam) {
+      status = '🎤 Ihr seid dran!';
+      sub = 'Sagt jetzt eure Antwort.';
+      mode = 'mine';
+    } else {
+      status = `Team ${a.name} antwortet …`;
+      sub = locked ? 'Ihr seid in dieser Runde raus.' : 'Ist die Antwort falsch, dürft ihr noch buzzern.';
+      mode = locked ? 'out' : 'wait';
+    }
+  }
+
+  $('status').textContent = status;
+  $('sub').textContent = sub;
+  const b = $('buzzer');
+  b.disabled = !active || pending;
+  b.dataset.mode = mode;
+  b.firstElementChild.textContent = mode === 'mine' ? '🎤' : mode === 'out' ? '✖' : 'BUZZ';
+}
+
+function renderResult() {
+  const s = state;
+  const key = [s.phase, s.round, s.endReason, JSON.stringify(s.scores)].join('|');
+  if (key === resultKey) return;
+  resultKey = key;
+
+  const ranking = Buzzer.ranking(s);
+  const mine = ranking.find(t => t.id === myTeam);
+  let head = '', detail = '', win = false;
+
+  if (s.phase === 'final') {
+    const top = ranking.filter(t => t.rank === 1);
+    if (mine.rank === 1) {
+      win = true;
+      head = top.length > 1 ? '🏆 Unentschieden – ihr seid ganz vorne!' : '🏆 Ihr habt das Spiel gewonnen!';
+    } else {
+      head = top.length > 1
+        ? '🏆 Sieger: ' + top.map(t => 'Team ' + t.name).join(' & ')
+        : `🏆 Team ${top[0].name} gewinnt das Spiel!`;
+    }
+    detail = `Ihr seid auf Platz ${mine.rank} mit ${fmt(mine.score)} Punkten.`;
+  } else if (s.winner) {
+    const w = Buzzer.team(s, s.winner.team);
+    if (w.id === myTeam) {
+      win = true;
+      head = '🎉 Richtig! Ihr gewinnt die Runde!';
+      detail = `+${fmt(s.winner.points)} Punkte (gebuzzert nach ${Buzzer.fmtSec(s.winner.timeMs)})`;
+    } else {
+      head = `Team ${w.name} gewinnt die Runde`;
+      detail = `+${fmt(s.winner.points)} Punkte für Team ${w.name}`;
+    }
+  } else {
+    head = {
+      timeout: '⏱ Zeit abgelaufen',
+      allWrong: '❌ Niemand hatte die richtige Antwort',
+      host: 'Runde beendet',
+    }[s.endReason] || 'Runde beendet';
+    detail = 'In dieser Runde gibt es keine Punkte.';
+  }
+
+  const rows = ranking.map(t => {
+    const gain = s.phase === 'result' ? s.roundPoints[t.id] : 0;
+    return `<div class="mini-row ${t.id === myTeam ? 'me' : ''}">
+        <span>${t.rank}.</span>
+        <span class="dot" style="background:${t.color}"></span>
+        <span>Team ${Buzzer.esc(t.name)}</span>
+        <span class="pts">${fmt(t.score)}${gain ? `<small>+${fmt(gain)}</small>` : ''}</span>
+      </div>`;
+  }).join('');
+
+  $('resultView').innerHTML = `
+    <div class="result-card pop ${win ? 'win' : ''}">
+      <div class="result-head">${head}</div>
+      <div class="result-detail">${detail}</div>
+    </div>
+    <div class="mini-board">${rows}</div>
+    <p class="wait">${s.phase === 'final' ? 'Danke fürs Mitspielen!' : 'Wartet auf die nächste Runde …'}</p>`;
+}
+
+// Countdown lokal flüssig anzeigen
+function tick() {
+  if (state && myTeam) {
+    let txt = '';
+    if (state.phase === 'open') txt = `⏱ ${Math.ceil(Buzzer.liveRemaining(state, receivedAt) / 1000)} s`;
+    else if (state.phase === 'answering') txt = '⏸ Zeit angehalten';
+    $('timer').textContent = txt;
+  }
+  requestAnimationFrame(tick);
+}
+
+// ---------------------------------------------------------------- Buzzern
+async function doBuzz() {
+  if (!state || !myTeam || pending) return;
+  if (state.phase !== 'open' || state.locked.includes(myTeam)) return;
+  pending = true;
+  const b = $('buzzer');
+  b.classList.add('pressed');
+  try {
+    const r = await Buzzer.api('/api/buzz', { team: myTeam });
+    if (!r.ok) Buzzer.toast(r.reason || 'Nicht möglich');
+  } catch (e) {
+    Buzzer.toast('Keine Verbindung zum Server');
+  } finally {
+    pending = false;
+    b.classList.remove('pressed');
+    render();
+  }
+}
+
+// pointerdown statt click: reagiert sofort beim Antippen (schneller als click)
+$('buzzer').addEventListener('pointerdown', e => { e.preventDefault(); doBuzz(); });
+$('buzzer').addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && myTeam) { e.preventDefault(); doBuzz(); }
+});
+
+$('teamGrid').addEventListener('click', e => {
+  const tile = e.target.closest('[data-team]');
+  if (!tile || !state) return;
+  const t = Buzzer.team(state, tile.dataset.team);
+  if (t.connected > 0 && !confirm(`Team ${t.name} ist bereits auf einem anderen Gerät verbunden.\nTrotzdem beitreten?`)) return;
+  joinTeam(t.id);
+});
+
+$('switchBtn').addEventListener('click', () => {
+  if (confirm('Team wechseln?')) showJoin();
+});
+
+// ---------------------------------------------------------------- Start
+if (['yellow', 'green', 'blue', 'red'].includes(myTeam)) joinTeam(myTeam); else showJoin();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

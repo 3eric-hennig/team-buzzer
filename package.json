@@ -1,0 +1,13 @@
+{
+  "name": "team-buzzer",
+  "version": "1.0.0",
+  "description": "Buzzerspiel für 4 Teams (Gelb, Grün, Blau, Rot) mit Host-Steuerung und Kahoot-ähnlicher Punktevergabe",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "MIT"
+}
